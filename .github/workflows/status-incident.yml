@@ -1,0 +1,115 @@
+name: Synchronize status incidents
+
+on:
+  issues:
+    types: [opened, edited, labeled, unlabeled]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: status-incident-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  synchronize:
+    # Normal issues are deliberately ignored. The status:incident label is
+    # the explicit opt-in; service and severity labels are only metadata.
+    if: contains(github.event.issue.labels.*.name, 'status:incident')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the default branch
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Find or create the incident PR branch
+        id: branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          prefix="status-incident-${ISSUE_NUMBER}-"
+          branch="$(gh pr list --state open --json headRefName --jq '.[].headRefName' | while IFS= read -r candidate; do
+            if [[ "${candidate}" == "${prefix}"* ]]; then
+              printf '%s\n' "${candidate}"
+              break
+            fi
+          done)"
+
+          if [[ -z "${branch}" ]]; then
+            branch="${prefix}${GITHUB_RUN_ID}"
+            git switch --create "${branch}" origin/main
+          else
+            git fetch origin "${branch}"
+            git switch --create "${branch}" --track "origin/${branch}"
+          fi
+
+          echo "name=${branch}" >> "${GITHUB_OUTPUT}"
+
+      - name: Test the status incident generator
+        run: node --test tests/generate-status-incident.test.js
+
+      - name: Generate the status incident
+        id: generate
+        shell: bash
+        run: |
+          set -euo pipefail
+          status_file="$(node .github/scripts/generate-status-incident.js "${GITHUB_EVENT_PATH}" content/issues)"
+          echo "path=${status_file}" >> "${GITHUB_OUTPUT}"
+
+      - name: Commit and push generated status entry
+        id: commit
+        env:
+          BRANCH: ${{ steps.branch.outputs.name }}
+          STATUS_FILE: ${{ steps.generate.outputs.path }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git add -- "${STATUS_FILE}"
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --message "Publish status incident for issue #${{ github.event.issue.number }}"
+          git push --set-upstream origin "${BRANCH}"
+          echo "changed=true" >> "${GITHUB_OUTPUT}"
+
+      - name: Open or update the status PR
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.branch.outputs.name }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_URL: ${{ github.event.issue.html_url }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          pr_number="$(gh pr list \
+            --state open \
+            --head "${BRANCH}" \
+            --json number \
+            --jq '.[0].number // empty')"
+
+          if [[ -z "${pr_number}" ]]; then
+            gh pr create \
+              --head "${BRANCH}" \
+              --base main \
+              --title "Publish status incident: ${ISSUE_TITLE}" \
+              --body "Generated from ${ISSUE_URL}. The GitHub issue is the source of truth; merge this PR to publish the incident."
+          else
+            gh pr edit "${pr_number}" \
+              --title "Publish status incident: ${ISSUE_TITLE}" \
+              --body "Generated from ${ISSUE_URL}. The GitHub issue is the source of truth; merge this PR to publish the incident."
+          fi
