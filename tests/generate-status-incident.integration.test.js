@@ -60,7 +60,7 @@ test('CLI creates an incident and updates the same file when the issue is edited
   runGenerator(issue);
 
   const firstContent = fs.readFileSync(outputPath, 'utf8');
-  assert.match(firstContent, /^date: 2026-12-21 09:10:11 UTC$/m);
+  assert.match(firstContent, /^date: 2026-12-21 09:10:11$/m);
   assert.match(firstContent, /\[Initial message\]\nThe public cluster is currently unavailable\./);
   assert.match(firstContent, /resolved: false/);
 
