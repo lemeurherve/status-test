@@ -50,6 +50,13 @@ jobs:
             git switch --create "${branch}" --track "origin/${branch}"
           fi
 
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+            git fetch origin "$BRANCH"
+            git switch -C "$BRANCH" FETCH_HEAD
+          else
+            git switch -c "$BRANCH" origin/main
+          fi
+
           echo "name=${branch}" >> "${GITHUB_OUTPUT}"
 
       - name: Test the status incident generator
