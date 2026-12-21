@@ -35,6 +35,7 @@ jobs:
           set -euo pipefail
 
           prefix="status-incident-${ISSUE_NUMBER}-"
+
           branch="$(gh pr list --state open --json headRefName --jq '.[].headRefName' | while IFS= read -r candidate; do
             if [[ "${candidate}" == "${prefix}"* ]]; then
               printf '%s\n' "${candidate}"
@@ -44,17 +45,13 @@ jobs:
 
           if [[ -z "${branch}" ]]; then
             branch="${prefix}${GITHUB_RUN_ID}"
-            git switch --create "${branch}" origin/main
-          else
-            git fetch origin "${branch}"
-            git switch --create "${branch}" --track "origin/${branch}"
           fi
 
-          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
-            git fetch origin "$BRANCH"
-            git switch -C "$BRANCH" FETCH_HEAD
+          if git ls-remote --exit-code --heads origin "${branch}" >/dev/null 2>&1; then
+            git fetch origin "${branch}"
+            git switch --create "${branch}" --track "origin/${branch}"
           else
-            git switch -c "$BRANCH" origin/main
+            git switch --create "${branch}" origin/main
           fi
 
           echo "name=${branch}" >> "${GITHUB_OUTPUT}"
