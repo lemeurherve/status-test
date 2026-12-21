@@ -53,7 +53,7 @@ jobs:
           echo "name=${branch}" >> "${GITHUB_OUTPUT}"
 
       - name: Test the status incident generator
-        run: node --test tests/generate-status-incident.test.js
+        run: node --test tests/*.test.js
 
       - name: Generate the status incident
         id: generate

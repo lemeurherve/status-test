@@ -29,7 +29,7 @@ test('reads supported services from config.yml', () => {
 test('generates a valid unresolved status entry', () => {
   const result = renderIncident(issue, config);
   assert.equal(result.filename, '2026-12-21-issue-42.md');
-  assert.match(result.content, /^---\ntitle: "Public Kubernetes cluster unavailable"\ndate: 2026-12-21T09:10:11Z\nresolved: false\nseverity: down\naffected:\n  - "publick8s"\nsection: issue\n---/);
+  assert.match(result.content, /^---\ntitle: "Public Kubernetes cluster unavailable"\ndate: 2026-12-21 09:10:11 UTC\nresolved: false\nseverity: down\naffected:\n  - "publick8s"\nsection: issue\n---/);
   assert.match(result.content, /\[Initial message\]\nThe public cluster is currently unavailable\./);
   assert.match(result.content, /\[GitHub issue\]\(https:\/\/github.com\/jenkins-infra\/status\/issues\/42\)/);
 });

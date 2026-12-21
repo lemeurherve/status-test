@@ -24,8 +24,18 @@ issue title does not create a second status entry. The issue title, creation
 timestamp, description, service labels, and severity label are used to generate
 the entry.
 
+The issue body is copied into the generated entry as its `[Initial message]`.
+It is therefore public-facing status-page content, not an internal incident
+log. Write it for the people reading the status page: describe the impact and
+the current response, and do not include private investigation notes,
+credentials, personal information, or other information that should not be
+published. Editing the issue body updates the generated entry.
+
 The generated entry starts with `resolved: false`. Merge the generated pull
 request to publish it. The automation never commits directly to `main`.
+
+The generated `date` uses the status repository's documented
+`YYYY-MM-DD HH:MM:SS UTC` front matter format.
 
 This first iteration does not synchronize issue closure, reopening, or removal
 of the `status:incident` label. Removing the opt-in label therefore does not

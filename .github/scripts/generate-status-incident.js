@@ -68,7 +68,8 @@ function renderIncident(issue, config) {
   }
 
   const createdAt = new Date(issue.created_at);
-  const date = createdAt.toISOString().replace(/\.\d{3}Z$/, 'Z');
+  // Match the date format documented by the status repository README.
+  const date = `${createdAt.toISOString().slice(0, 19).replace('T', ' ')} UTC`;
   const day = date.slice(0, 10);
   const frontMatter = [
     '---',
